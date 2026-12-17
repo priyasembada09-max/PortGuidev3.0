@@ -1,0 +1,28 @@
+name: PortGuide checks
+on:
+  push:
+    branches: [portguide-4.0]
+  workflow_dispatch:
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node <<'JS'
+          const fs = require('node:fs');
+          const vm = require('node:vm');
+          const assert = require('node:assert/strict');
+          const html = fs.readFileSync('index.html','utf8');
+          let count = 0;
+          for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+            if (/\bsrc\s*=/.test(m[1])) continue;
+            new vm.Script(m[2], {filename:'inline-'+(++count)+'.js'});
+          }
+          assert(count > 0);
+          for (const marker of ['pg47-map-layer-fix','pg49dialog','pg49_worker_directory','Residual risk','realGeoMap']) assert(html.includes(marker),marker);
+          console.log('Parsed '+count+' inline scripts; regression markers present');
+          JS
